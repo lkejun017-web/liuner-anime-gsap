@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anime × GSAP | Interactive Showcase</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{--cyan:#00f0ff;--magenta:#ff0055;--gold:#ffd700;--bg:#0a0a0f;}
+html{scroll-behavior:smooth;scrollbar-width:none;}
+html::-webkit-scrollbar{display:none;}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:#e0e0e0;overflow-x:hidden;cursor:default;}
+canvas{position:fixed;top:0;left:0;pointer-events:none;z-index:0;}
+
+/* CURSOR */
+#cursor-glow{position:fixed;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(0,240,255,.15),transparent 70%);pointer-events:none;z-index:9999;transform:translate(-50%,-50%);mix-blend-mode:screen;}
+
+#loader{position:fixed;inset:0;z-index:99999;background: #05050a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px;}
+.loader-ring{width:60px;height:60px;border:3px solid rgba(255,255,255,.1);border-top-color:var(--cyan);border-radius:50%;}
+.loader-text{font-family:'Orbitron';color:var(--cyan);font-size:.9rem;letter-spacing:4px;}
+.loader-bar-track{width:200px;height:2px;background:rgba(255,255,255,.1);border-radius:2px;overflow:hidden;}
+.loader-bar{width:0%;height:100%;background:var(--cyan);border-radius:2px;}
+
+/* SECTIONS */
+.section{position:relative;z-index:1;min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:80px 40px;}
+.section-hero{background:transparent;}
+
+/* HERO */
+.hero-grid{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(4,1fr);gap:4px;width:min(600px,90vw);aspect-ratio:1;}
+.hero-cell{background:rgba(255,255,255,.02);border-radius:4px;transition:background .3s;}
+.hero-cell.lit{background:var(--cyan);opacity:.8;}
+
+.hero-title{font-family:'Orbitron';font-size:clamp(2.5rem,8vw,6rem);font-weight:900;text-align:center;letter-spacing:-2px;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.6);margin-top:30px;user-select:none;}
+.hero-sub{font-size:clamp(.9rem,2vw,1.2rem);color:rgba(255,255,255,.5);letter-spacing:6px;margin-top:10px;font-family:'Orbitron';}
+
+/* FLOATING ORBS */
+.orb{position:absolute;border-radius:50%;filter:blur(80px);pointer-events:none;z-index:-1;}
+.orb-1{width:400px;height:400px;background:var(--cyan);top:10%;left:5%;opacity:.12;}
+.orb-2{width:300px;height:300px;background:var(--magenta);bottom:20%;right:10%;opacity:.1;}
+.orb-3{width:250px;height:250px;background:var(--gold);top:50%;left:60%;opacity:.08;}
+
+/* CARDS */
+.cards-row{display:flex;gap:30px;flex-wrap:wrap;justify-content:center;margin-top:60px;}
+.card{width:260px;height:340px;background:rgba(20,20,30,.7);border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:30px 24px;display:flex;flex-direction:column;align-items:center;gap:16px;cursor:pointer;backdrop-filter:blur(20px);position:relative;overflow:hidden;transition:border-color .4s;}
+.card::before{content:'';position:absolute;inset:0;background:radial-gradient(600px circle at var(--mx,50%) var(--my,50%),rgba(0,240,255,.1),transparent 40%);opacity:0;transition:opacity .4s;}
+.card:hover::before{opacity:1;}
+.card:hover{border-color:rgba(0,240,255,.3);}
+.card-icon{width:70px;height:70px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:2rem;background:rgba(255,255,255,.04);}
+.card h3{font-family:'Orbitron';font-size:1rem;letter-spacing:2px;color:#fff;}
+.card p{font-size:.8rem;color:rgba(255,255,255,.5);text-align:center;line-height:1.6;}
+
+/* MORPH SECTION */
+.morph-container{position:relative;width:400px;height:400px;max-width:90vw;max-height:90vw;}
+.morph-container svg{width:100%;height:100%;}
+.morph-path{fill:none;stroke:var(--cyan);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+
+/* TIMELINE STRIP */
+.timeline-strip{display:flex;gap:2px;width:100%;max-width:700px;height:60px;margin-top:40px;}
+.timeline-block{flex:1;background:rgba(255,255,255,.03);border-radius:6px;cursor:pointer;transition:background .3s;position:relative;overflow:hidden;}
+.timeline-block:hover{background:rgba(0,240,255,.15);}
+.timeline-block .fill{position:absolute;bottom:0;left:0;width:100%;height:0;background:linear-gradient(180deg,var(--cyan),var(--magenta));border-radius:6px;}
+
+/* COUNTER AREA */
+.counter-row{display:flex;gap:60px;flex-wrap:wrap;justify-content:center;margin:50px 0;}
+.counter-item{text-align:center;}
+.counter-num{font-family:'Orbitron';font-size:clamp(2rem,5vw,4rem);font-weight:900;color:var(--cyan);text-shadow:0 0 30px rgba(0,240,255,.4);}
+.counter-label{font-size:.8rem;color:rgba(255,255,255,.4);letter-spacing:3px;margin-top:8px;text-transform:uppercase;}
+
+/* SPLIT TEXT */
+.split-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:700px;}
+.split-char{font-family:'Orbitron';font-size:3rem;font-weight:900;color:#fff;display:inline-block;user-select:none;cursor:default;}
+
+/* BURST BUTTON */
+.burst-btn{padding:18px 50px;font-family:'Orbitron';font-size:1rem;letter-spacing:3px;background:transparent;color:var(--cyan);border:2px solid var(--cyan);cursor:pointer;border-radius:50px;position:relative;overflow:hidden;transition:all .4s;margin-top:30px;}
+.burst-btn:hover{background:rgba(0,240,255,.1);box-shadow:0 0 40px rgba(0,240,255,.3);transform:translateY(-2px);}
+.burst-btn:active{transform:scale(.96);}
+
+/* PARTICLE BURST LAYER */
+#burst-layer{position:fixed;inset:0;pointer-events:none;z-index:10000;}
+
+/* SECTION TITLES */
+.section-label{font-family:'Orbitron';font-size:.75rem;letter-spacing:6px;color:var(--magenta);margin-bottom:15px;text-transform:uppercase;}
+
+/* 3D PANEL */
+.panel-3d{width:min(500px,90vw);height:300px;perspective:1000px;margin-top:40px;}
+.panel-inner{width:100%;height:100%;position:relative;transform-style:preserve-3d;}
+.panel-face{position:absolute;inset:0;border-radius:16px;border:1px solid rgba(255,255,255,.1);background:rgba(20,20,30,.5);backdrop-filter:blur(20px);display:flex;align-items:center;justify-content:center;font-family:'Orbitron';font-size:1.2rem;letter-spacing:3px;}
+
+/* FOOTER */
+.footer{text-align:center;padding:60px 20px;color:rgba(255,255,255,.3);font-size:.75rem;letter-spacing:2px;}
+</style>
+</head>
+<body>
+
+<div id="cursor-glow"></div>
+<div id="burst-layer"></div>
+
+<div id="loader">
+    <div class="loader-ring" id="loader-ring"></div>
+    <div class="loader-text">INITIALIZING ENGINE</div>
+    <div class="loader-bar-track"><div class="loader-bar" id="loader-bar"></div></div>
+</div>
+
+<!-- HERO SECTION -->
+<section class="section section-hero" id="hero">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="hero-grid" id="hero-grid">
+        <!-- filled by JS -->
+    </div>
+    <h1 class="hero-title" id="hero-title">ANIME × GSAP</h1>
+    <p class="hero-sub" id="hero-sub">CINEMATIC INTERACTION</p>
+    <div class="split-row" id="split-row"></div>
+</section>
+
+<!-- COUNTERS -->
+<section class="section" style="min-height:50vh;">
+    <span class="section-label">PERFORMANCE METRICS</span>
+    <div class="counter-row">
+        <div class="counter-item"><div class="counter-num" data-target="144">0</div><div class="counter-label">FPS Target</div></div>
+        <div class="counter-item"><div class="counter-num" data-target="60">0</div><div class="counter-label">Timelines</div></div>
+        <div class="counter-item"><div class="counter-num" data-target="2400">0</div><div class="counter-label">Anim Frames</div></div>
+        <div class="counter-item"><div class="counter-num" data-target="99">0</div><div class="counter-label">Smoothness %</div></div>
+    </div>
+</section>
+
+<!-- CARDS -->
+<section class="section" style="min-height:70vh;">
+    <span class="section-label">CAPABILITIES</span>
+    <div class="cards-row" id="cards-row">
+        <div class="card" data-index="0">
+            <div class="card-icon">🌀</div>
+            <h3>STAGGER</h3>
+            <p>anime.js staggered animations with spring easing for buttery smooth sequences</p>
+        </div>
+        <div class="card" data-index="1">
+            <div class="card-icon">🎯</div>
+            <h3>TIMELINE</h3>
+            <p>GSAP timeline orchestration with precise position parameters and callbacks</p>
+        </div>
+        <div class="card" data-index="2">
+            <div class="card-icon">💎</div>
+            <h3>MORPH</h3>
+            <p>SVG path morphing via anime.js creating fluid shape transformations</p>
+        </div>
+        <div class="card" data-index="3">
+            <div class="card-icon">⚡</div>
+            <h3>SCROLL</h3>
+            <p>GSAP ScrollTrigger driving narrative animations synchronized with scroll</p>
+        </div>
+    </div>
+</section>
+
+<!-- SVG MORPH -->
+<section class="section">
+    <span class="section-label">SVG MORPHING</span>
+    <div class="morph-container" id="morph-container">
+        <svg viewBox="0 0 400 400">
+            <path class="morph-path" id="morph-path" d="M200,50 C280,50 350,120 350,200 C350,280 280,350 200,350 C120,350 50,280 50,200 C50,120 120,50 200,50Z" />
+            <circle cx="200" cy="200" r="8" fill="#ff0055">
+                <animateMotion dur="8s" repeatCount="indefinite" rotate="auto">
+                    <mpath href="#morph-path"/>
+                </animateMotion>
+            </circle>
+        </svg>
+    </div>
+</section>
+
+<!-- 3D PANEL -->
+<section class="section" style="min-height:70vh;">
+    <span class="section-label">3D TRANSFORM</span>
+    <div class="panel-3d" id="panel-3d">
+        <div class="panel-inner" id="panel-inner">
+            <div class="panel-face" id="panel-face">HOVER TO ROTATE</div>
+        </div>
+    </div>
+</section>
+
+<!-- TIMELINE STRIP -->
+<section class="section" style="min-height:60vh;">
+    <span class="section-label">INTERACTIVE TIMELINE</span>
+    <div class="timeline-strip" id="timeline-strip">
+        <!-- JS filled -->
+    </div>
+    <p style="color:rgba(255,255,255,.4);margin-top:15px;font-size:.8rem;">Hover each block to trigger animations</p>
+    <button class="burst-btn" id="burst-btn">TRIGGER BURST</button>
+</section>
+
+<footer class="footer">Liuner Creative — anime.js × GSAP</footer>
+
+<!-- GSAP + ScrollTrigger -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<!-- anime.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.2/anime.min.js"></script>
+
+<script>
+(function(){
+'use strict';
+
+// ==================== LOADER (anime.js) ====================
+const loaderRing = document.getElementById('loader-ring');
+const loaderBar = document.getElementById('loader-bar');
+const loader = document.getElementById('loader');
+
+anime({
+    targets: loaderRing,
+    rotate: '+=360',
+    duration: 1200,
+    easing: 'linear',
+    loop: true
+});
+
+anime({
+    targets: loaderBar,
+    width: ['0%', '100%'],
+    duration: 2200,
+    easing: 'easeInOutQuad',
+    complete: () => {
+        gsap.to(loader, { opacity: 0, duration: 0.6, delay: 0.3, onComplete: () => {
+            loader.style.display = 'none';
+            startHeroSequence();
+        }});
+    }
+});
+
+// ==================== CURSOR GLOW (GSAP) ====================
+const cursorGlow = document.getElementById('cursor-glow');
+let mouseX = 0, mouseY = 0;
+let cursorX = 0, cursorY = 0;
+
+document.addEventListener('mousemove', (e) => {
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+});
+
+gsap.ticker.add(() => {
+    cursorX += (mouseX - cursorX) * 0.08;
+    cursorY += (mouseY - cursorY) * 0.08;
+    gsap.set(cursorGlow, { x: cursorX, y: cursorY });
+});
+
+// ==================== HERO GRID (anime.js) ====================
+function buildHeroGrid() {
+    const grid = document.getElementById('hero-grid');
+    for (let i = 0; i < 32; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'hero-cell';
+        grid.appendChild(cell);
+    }
+}
+buildHeroGrid();
+
+function startHeroSequence() {
+    const cells = document.querySelectorAll('.hero-cell');
+    const title = document.getElementById('hero-title');
+    const sub = document.getElementById('hero-sub');
+
+    // Staggered grid light-up via anime.js
+    anime({
+        targets: cells,
+        backgroundColor: [
+            { value: 'rgba(0,240,255,0.8)', duration: 300 },
+            { value: 'rgba(255,255,255,0.03)', duration: 800 }
+        ],
+        delay: anime.stagger(60, { from: 'center', grid: [8, 4] }),
+        easing: 'easeOutExpo',
+        complete: function() {
+            // Follow-up wave
+            anime({
+                targets: cells,
+                backgroundColor: [
+                    { value: 'rgba(255,0,85,0.7)', duration: 200 },
+                    { value: 'rgba(255,255,255,0.03)', duration: 600 }
+                ],
+                delay: anime.stagger(40, { from: 'first', grid: [8, 4] }),
+                easing: 'easeOutExpo',
+            });
+        }
+    });
+
+    // Hero title animation using GSAP
+    gsap.fromTo(title,
+        { opacity: 0, y: 80, scale: 0.8, filter: 'blur(20px)' },
+        { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: 1.5, ease: 'power4.out', delay: 0.5 }
+    );
+    gsap.fromTo(sub,
+        { opacity: 0, y: 30 },
+        { opacity: 1, y: 0, duration: 1, ease: 'power3.out', delay: 1 }
+    );
+
+    // Build split text
+    buildSplitText();
+}
+
+// ==================== SPLIT TEXT (anime.js stagger) ====================
+function buildSplitText() {
+    const row = document.getElementById('split-row');
+    const text = 'ANIME-GSAP';
+    row.innerHTML = '';
+    text.split('').forEach(ch => {
+        const span = document.createElement('span');
+        span.className = 'split-char';
+        span.textContent = ch;
+        row.appendChild(span);
+    });
+
+    anime({
+        targets: '.split-char',
+        translateY: [60, 0],
+        opacity: [0, 1],
+        rotateX: [-90, 0],
+        delay: anime.stagger(80, { from: 'center' }),
+        duration: 800,
+        easing: 'easeOutElastic(1, .6)'
+    });
+
+    // Hover interaction with anime.js
+    document.querySelectorAll('.split-char').forEach(el => {
+        el.addEventListener('mouseenter', () => {
+            anime({
+                targets: el,
+                scale: [1, 2],
+                color: '#00f0ff',
+                textShadow: '0 0 30px rgba(0,240,255,.8)',
+                duration: 300,
+                easing: 'easeOutElastic(1, .4)'
+            });
+        });
+        el.addEventListener('mouseleave', () => {
+            anime({
+                targets: el,
+                scale: [2, 1],
+                color: '#ffffff',
+                textShadow: '0 0 0px rgba(0,240,255,0)',
+                duration: 500,
+                easing: 'easeOutElastic(1, .6)'
+            });
+        });
+    });
+}
+
+// ==================== ORBS FLOATING (GSAP) ====================
+gsap.to('.orb-1', {
+    x: 'random(-100, 100)',
+    y: 'random(-80, 80)',
+    scale: 'random(0.9, 1.3)',
+    duration: 'random(6, 10)',
+    repeat: -1,
+    yoyo: true,
+    ease: 'sine.inOut',
+    repeatRefresh: true
+});
+gsap.to('.orb-2', {
+    x: 'random(-120, 120)',
+    y: 'random(-60, 60)',
+    scale: 'random(0.8, 1.2)',
+    duration: 'random(7, 11)',
+    repeat: -1,
+    yoyo: true,
+    ease: 'sine.inOut',
+    repeatRefresh: true
+});
+gsap.to('.orb-3', {
+    x: 'random(-80, 80)',
+    y: 'random(-100, 100)',
+    scale: 'random(0.9, 1.4)',
+    duration: 'random(5, 9)',
+    repeat: -1,
+    yoyo: true,
+    ease: 'sine.inOut',
+    repeatRefresh: true
+});
+
+// ==================== CARD MOUSE TRACKING (GSAP) ====================
+document.querySelectorAll('.card').forEach(card => {
+    card.addEventListener('mousemove', (e) => {
+        const rect = card.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width) * 100;
+        const y = ((e.clientY - rect.top) / rect.height) * 100;
+        gsap.to(card, {
+            '--mx': `${x}%`,
+            '--my': `${y}%`,
+            rotateY: (x - 50) * 0.1,
+            rotateX: (50 - y) * 0.1,
+            duration: 0.4,
+            ease: 'power2.out'
+        });
+    });
+    card.addEventListener('mouseleave', () => {
+        gsap.to(card, { rotateY: 0, rotateX: 0, duration: 0.6, ease: 'power3.out' });
+    });
+});
+
+// ==================== CARD STAGGER ENTRANCE (GSAP ScrollTrigger) ====================
+gsap.registerPlugin(ScrollTrigger);
+
+gsap.from('.card', {
+    scrollTrigger: {
+        trigger: '#cards-row',
+        start: 'top 80%',
+        toggleActions: 'play none none none'
+    },
+    opacity: 0,
+    y: 100,
+    rotateX: -30,
+    scale: 0.8,
+    duration: 0.9,
+    stagger: 0.15,
+    ease: 'back.out(1.7)'
+});
+
+// ==================== SVG MORPHING (anime.js) ====================
+const morphShapes = [
+    'M200,50 C280,50 350,120 350,200 C350,280 280,350 200,350 C120,350 50,280 50,200 C50,120 120,50 200,50Z',
+    'M200,80 L320,140 L320,260 L200,320 L80,260 L80,140Z',
+    'M200,60 C260,60 300,100 340,180 C380,260 300,340 200,340 C100,340 20,260 60,180 C100,100 140,60 200,60Z',
+    'M120,80 L280,80 L320,200 L280,320 L120,320 L80,200Z',
+    'M200,40 C320,80 360,180 340,280 C320,360 200,360 80,320 C40,240 40,120 200,40Z',
+    'M200,50 C280,50 350,120 350,200 C350,280 280,350 200,350 C120,350 50,280 50,200 C50,120 120,50 200,50Z'
+];
+
+let morphIdx = 0;
+const morphPath = document.getElementById('morph-path');
+
+function morphNext() {
+    morphIdx = (morphIdx + 1) % morphShapes.length;
+    anime({
+        targets: morphPath,
+        d: morphShapes[morphIdx],
+        duration: 1200,
+        easing: 'easeInOutQuad',
+        complete: () => setTimeout(morphNext, 600)
+    });
+}
+setTimeout(morphNext, 1200);
+
+// Morph container hover
+const morphContainer = document.getElementById('morph-container');
+morphContainer.addEventListener('mouseenter', () => {
+    anime({
+        targets: '.morph-path',
+        strokeWidth: [2, 6],
+        duration: 400,
+        easing: 'easeOutElastic(1, .5)'
+    });
+});
+morphContainer.addEventListener('mouseleave', () => {
+    anime({
+        targets: '.morph-path',
+        strokeWidth: [6, 2],
+        duration: 600,
+        easing: 'easeOutElastic(1, .5)'
+    });
+});
+
+// ==================== COUNTERS (GSAP + ScrollTrigger) ====================
+document.querySelectorAll('.counter-num').forEach(el => {
+    const target = parseInt(el.getAttribute('data-target'));
+    gsap.fromTo(el,
+        { innerText: 0 },
+        {
+            innerText: target,
+            duration: 2.5,
+            ease: 'power2.out',
+            scrollTrigger: {
+                trigger: el,
+                start: 'top 85%',
+                toggleActions: 'play none none none'
+            },
+            snap: { innerText: 1 },
+            onUpdate: function() {
+                el.textContent = Math.round(this.targets()[0].innerText);
+            }
+        }
+    );
+});
+
+// ==================== 3D PANEL (GSAP) ====================
+const panel3d = document.getElementById('panel-3d');
+const panelInner = document.getElementById('panel-inner');
+
+panel3d.addEventListener('mousemove', (e) => {
+    const rect = panel3d.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+    const y = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+    gsap.to(panelInner, {
+        rotateY: x * 25,
+        rotateX: -y * 25,
+        duration: 0.5,
+        ease: 'power2.out'
+    });
+});
+panel3d.addEventListener('mouseleave', () => {
+    gsap.to(panelInner, { rotateX: 0, rotateY: 0, duration: 0.8, ease: 'elastic.out(1, 0.5)' });
+});
+
+// Entrance animation for 3D panel
+gsap.from('#panel-face', {
+    scrollTrigger: { trigger: '#panel-3d', start: 'top 75%', toggleActions: 'play none none none' },
+    opacity: 0,
+    scale: 0.3,
+    rotateX: 60,
+    duration: 1.2,
+    ease: 'back.out(1.7)'
+});
+
+// ==================== TIMELINE STRIP (anime.js + GSAP) ====================
+const timelineStrip = document.getElementById('timeline-strip');
+const blockCount = 12;
+for (let i = 0; i < blockCount; i++) {
+    const block = document.createElement('div');
+    block.className = 'timeline-block';
+    const fill = document.createElement('div');
+    fill.className = 'fill';
+    block.appendChild(fill);
+    timelineStrip.appendChild(block);
+
+    block.addEventListener('mouseenter', () => {
+        anime({
+            targets: fill,
+            height: ['0%', '100%'],
+            duration: 500,
+            easing: 'easeOutBounce'
+        });
+        gsap.to(block, { scaleY: 1.3, duration: 0.3, ease: 'back.out(2)' });
+    });
+    block.addEventListener('mouseleave', () => {
+        anime({
+            targets: fill,
+            height: ['100%', '0%'],
+            duration: 600,
+            easing: 'easeInOutQuad'
+        });
+        gsap.to(block, { scaleY: 1, duration: 0.3, ease: 'power2.out' });
+    });
+}
+
+// ==================== BURST PARTICLES (anime.js) ====================
+const burstBtn = document.getElementById('burst-btn');
+const burstLayer = document.getElementById('burst-layer');
+
+function createBurstParticle() {
+    const el = document.createElement('div');
+    el.style.cssText = `
+        position:absolute; width:${4 + Math.random()*10}px; height:${4 + Math.random()*10}px;
+        border-radius:50%; background:${Math.random()>.5?'#00f0ff':'#ff0055'};
+        left:50%;top:50%;pointer-events:none;box-shadow:0 0 10px currentColor;
+    `;
+    burstLayer.appendChild(el);
+    return el;
+}
+
+burstBtn.addEventListener('click', () => {
+    const particles = [];
+    for (let i = 0; i < 120; i++) particles.push(createBurstParticle());
+
+    anime({
+        targets: particles,
+        translateX: () => anime.random(-600, 600),
+        translateY: () => anime.random(-600, 600),
+        scale: [{ value: 0, duration: 0 }, { value: anime.random(1, 4), duration: 300 }],
+        opacity: [{ value: 1 }, { value: 0, duration: 800 }],
+        rotate: () => anime.random(-360, 360),
+        duration: () => anime.random(800, 1800),
+        easing: 'easeOutExpo',
+        delay: anime.stagger(8),
+        complete: () => particles.forEach(p => p.remove())
+    });
+
+    // GSAP button feedback
+    gsap.timeline()
+        .to(burstBtn, { scale: 0.85, duration: 0.1, ease: 'power2.in' })
+        .to(burstBtn, { scale: 1.05, duration: 0.2, ease: 'elastic.out(1, 0.6)' })
+        .to(burstBtn, { scale: 1, duration: 0.3, ease: 'power2.out' });
+
+    // Pulse all timeline blocks using anime.js
+    anime({
+        targets: '.timeline-block .fill',
+        height: [
+            { value: '100%', duration: 200 },
+            { value: '0%', duration: 600 }
+        ],
+        delay: anime.stagger(40),
+        easing: 'easeOutCubic'
+    });
+});
+
+// ==================== GLOBAL CLICK RIPPLE (GSAP) ====================
+document.addEventListener('click', (e) => {
+    if (e.target.closest('button') || e.target.closest('.card') || e.target.closest('.timeline-block')) return;
+    const ripple = document.createElement('div');
+    ripple.style.cssText = `
+        position:fixed; width:20px; height:20px; border-radius:50%;
+        border: 1px solid rgba(0,240,255,.5);
+        left:${e.clientX}px; top:${e.clientY}px; pointer-events:none; z-index:9999;
+        transform:translate(-50%,-50%);
+    `;
+    document.body.appendChild(ripple);
+    gsap.to(ripple, {
+        width: 200, height: 200, opacity: 0,
+        duration: 1.2, ease: 'power2.out',
+        onComplete: () => ripple.remove()
+    });
+});
+
+// ==================== SECTION ENTRANCE STAGGERS (GSAP ScrollTrigger) ====================
+gsap.utils.toArray('.section-label').forEach(label => {
+    gsap.from(label, {
+        scrollTrigger: { trigger: label, start: 'top 85%', toggleActions: 'play none none none' },
+        opacity: 0, y: 30, duration: 0.8, ease: 'power3.out'
+    });
+});
+
+// ==================== HERO TITLE PULSE (GSAP) ====================
+setTimeout(() => {
+    gsap.to('#hero-title', {
+        textShadow: '0 0 40px rgba(0,240,255,0.6)',
+        duration: 1.5,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut'
+    });
+}, 2500);
+
+console.log('%c✨ anime.js × GSAP Interactive Showcase Ready %c| %cLiuner Creative',
+    'color:#00f0ff;font-size:1.2rem;', '', 'color:#ff0055;');
+})();
+</script>
+</body>
+</html>
